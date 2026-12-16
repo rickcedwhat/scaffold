@@ -76,13 +76,16 @@ export function titleFromName(name) {
  */
 export function parseCliArgs(argv) {
   if (argv[0] === 'env' && argv[1] === 'doctor') {
-    if (argv.includes('--help') || argv.includes('-h')) return { command: 'help' };
     try {
       const { values, positionals } = parseArgs({
         args: argv.slice(2),
         allowPositionals: true,
-        options: { json: { type: 'boolean', default: false } },
+        options: {
+          json: { type: 'boolean', default: false },
+          help: { type: 'boolean', short: 'h' },
+        },
       });
+      if (values.help) return { command: 'help' };
       if (positionals.length <= 1) {
         return { command: 'doctor', directory: positionals[0] ?? '.', json: values.json };
       }

@@ -3,18 +3,29 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseDocument } from 'yaml';
 
+const MAX_BYTES = 256 * 1024;
+
 // Only ENOENT means absent. Avoid following links or blocking on pipes.
 function read(root, name) {
   const file = path.join(root, name);
   const stat = fs.lstatSync(file, { throwIfNoEntry: false });
   if (!stat) return null;
-  if (!stat.isFile() || stat.size > 256 * 1024) throw new Error('Unavailable input');
+  if (!stat.isFile() || stat.size > MAX_BYTES) throw new Error('Unavailable input');
   const fd = fs.openSync(
     file,
     fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK,
   );
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(fs.readFileSync(fd));
+    // A file can grow after lstat. Probe one byte past the limit, even after short reads.
+    const bytes = new Uint8Array(MAX_BYTES + 1);
+    let size = 0;
+    while (size <= MAX_BYTES) {
+      const count = fs.readSync(fd, bytes, size, bytes.length - size, null);
+      if (!count) break;
+      size += count;
+    }
+    if (size > MAX_BYTES) throw new Error('Unavailable input');
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size));
   } finally {
     fs.closeSync(fd);
   }
@@ -99,7 +110,8 @@ function discover(root) {
         logLevel: 'silent',
         prettyErrors: false,
       });
-      if (doc.errors.length || doc.warnings.length) return provider('unknown');
+      if (doc.errors.length) return provider('unavailable');
+      if (doc.warnings.length) return provider('unknown');
       const settings = doc.toJS({ maxAliasCount: 0 })?.['secrets-management'];
       id = settings?.['project-id'];
       folder = settings?.['secret-path'] ?? settings?.['default-secret-path'];

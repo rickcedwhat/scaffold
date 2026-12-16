@@ -1,9 +1,10 @@
 # Offline environment doctor
 
-With dependencies installed in a Scaffold checkout containing the doctor, run from any other project:
+With dependencies installed in a Scaffold checkout containing the doctor, set the checkout path below and run from any other project:
 
 ```sh
-scaffold=/Users/cedrick/Documents/Projects/scaffold/packages/cli/bin/scaffold.mjs
+checkout="/absolute/path/to/scaffold"
+scaffold="$checkout/packages/cli/bin/scaffold.mjs"
 node "$scaffold" env doctor
 node "$scaffold" env doctor "$PWD" --json
 ```
