@@ -265,6 +265,44 @@ describe('main', () => {
     expect(logs.join('\n')).toContain('npm --workspace=recipe-box run dev');
   });
 
+  it.each(['disabled', 'failed', 'linked'])('isolates template secrets when %s', async (mode) => {
+    createFixtureRepo(tmpDir);
+    const source = path.join(tmpDir, 'apps/template');
+    const target = path.join(tmpDir, 'examples/safe-app');
+    const files = ['', 'src/'].flatMap((prefix) =>
+      ['.env', '.env.local', '.env.test', '.env.production.local', '.ced-secrets.json',
+        '.infisical.json', '.infisical.yaml'].map((file) => prefix + file),
+    );
+    for (const file of files) fs.writeFileSync(path.join(source, file), 'synthetic');
+
+    const binding = '.infisical.json';
+    const flags = mode === 'disabled' ? ['--no-infisical'] : [];
+    await main(['new', 'safe-app', '--no-register', '--port', '5803', ...flags], {
+      repoRoot: tmpDir,
+      log: () => {},
+      getToken: async () => 'fake',
+      linkSecrets: async ({ targetDir }) => {
+        expect(fs.existsSync(path.join(targetDir, binding))).toBe(false);
+        if (mode === 'failed') return { ok: false, reason: 'offline' };
+        fs.writeFileSync(path.join(targetDir, binding), '{"workspaceId":"new"}');
+        return { ok: true, projectId: 'new', secretPath: '/safe-app' };
+      },
+    });
+
+    for (const file of files) {
+      expect(read(path.join(source, file))).toBe('synthetic');
+      if (mode === 'linked' && file === binding) {
+        expect(JSON.parse(read(path.join(target, file)))).toEqual({ workspaceId: 'new' });
+      } else {
+        expect(fs.existsSync(path.join(target, file))).toBe(false);
+      }
+    }
+    expect(read(path.join(target, '.env.example'))).toBe(read(path.join(source, '.env.example')));
+    expect(JSON.parse(read(path.join(target, 'package.json'))).scripts.dev).toBe(
+      mode === 'linked' ? 'infisical run --path=/safe-app --silent -- vite' : 'vite',
+    );
+  });
+
   it('skips registration with --no-register', async () => {
     createFixtureRepo(tmpDir);
     const register = vi.fn();
