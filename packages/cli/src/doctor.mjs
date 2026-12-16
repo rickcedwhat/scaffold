@@ -94,9 +94,6 @@ function discover(root) {
     const json = yaml === null ? read(root, '.infisical.json') : null;
     const manifest = JSON.parse(read(root, 'package.json') ?? '{}');
     const dev = manifest.scripts?.dev ?? '';
-    const run = /^infisical\s+run\s+--path(?:=|\s+)(\/[\w./-]*)\s+(?:--silent\s+)?--\s+vite$/.exec(
-      dev,
-    );
     if (yaml === null && json === null) {
       return provider(
         Object.values(manifest.scripts ?? {}).some((script) => /\binfisical\b/i.test(script))
@@ -121,7 +118,14 @@ function discover(root) {
       folder = config?.defaultSecretPath;
     }
     if (typeof id !== 'string' || !id.trim()) return provider('unknown');
-    if (/\binfisical\b/i.test(dev)) folder = run?.[1];
+    if (/\binfisical\b/i.test(dev)) {
+      // Only a recognized invocation can safely inherit the configured folder.
+      const run =
+        /^infisical\s+(?:secrets-manager\s+)?run\s+(?:--path(?:=|\s+)(\/[\w./-]*)\s+)?(?:--silent\s+)?--\s+vite$/.exec(
+          dev,
+        );
+      folder = run ? (run[1] ?? folder) : undefined;
+    }
     return provider('infisical', folder);
   } catch {
     return provider('unavailable');

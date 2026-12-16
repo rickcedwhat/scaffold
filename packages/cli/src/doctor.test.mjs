@@ -97,3 +97,21 @@ it('accepts exactly 256 KiB and rejects growth after the size check', () => {
     spy.mockRestore();
   }
 });
+
+it.each([
+  ['infisical secrets-manager run -- vite', '/demo', 'explicit'],
+  ['infisical run --silent -- vite', '/demo', 'explicit'],
+  ['infisical secrets-manager run --path=/override -- vite', '$DYNAMIC', 'explicit'],
+  ['infisical run --path=$DYNAMIC -- vite', '/demo', 'unknown'],
+  ['infisical run -- vite && echo done', '/demo', 'unknown'],
+])('resolves folder evidence for %s', (dev, folder, expected) => {
+  fs.writeFileSync(
+    path.join(root, '.infisical.yaml'),
+    'secrets-management:\n  project-id: test\n  secret-path: ' + folder,
+  );
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ scripts: { dev } }));
+  expect(doctor(root)).toMatchObject({
+    provider: { kind: 'infisical', path: expected },
+    runtime: 'unknown',
+  });
+});
