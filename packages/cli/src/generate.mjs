@@ -10,7 +10,15 @@ export const REPO_ROOT = path.resolve(CLI_ROOT, '../..');
 
 const TEMPLATE_PORT = 5700;
 const FIRST_EXAMPLE_PORT = 5710;
-const SKIPPED_ENTRIES = new Set(['node_modules', 'dist', '.turbo', 'coverage']);
+const SKIPPED_ENTRIES = new Set(['node_modules', 'dist', '.turbo', 'coverage',
+  '.ced-secrets.json', '.infisical.json', '.infisical.yaml', '.infisical.yml',
+]);
+
+function shouldCopy(source) {
+  const name = path.basename(source).toLowerCase();
+  if (name === '.env.example') return true;
+  return !SKIPPED_ENTRIES.has(name) && name !== '.env' && !name.startsWith('.env.');
+}
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf-8'));
@@ -127,7 +135,7 @@ export function generateApp({ repoRoot, targetDir, name, title, port, features }
     fs.mkdirSync(path.dirname(targetDir), { recursive: true });
     fs.cpSync(templateDir, targetDir, {
       recursive: true,
-      filter: (source) => !SKIPPED_ENTRIES.has(path.basename(source)),
+      filter: shouldCopy,
     });
 
     const manifestPath = path.join(targetDir, 'package.json');
