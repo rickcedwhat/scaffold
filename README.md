@@ -4,6 +4,8 @@ The unified foundation and architecture kit for personal software projects.
 
 `scaffold` is a hands-on React framework, guardrailed design system, and project generator built to maximize developer velocity while strictly maintaining code quality, aesthetic consistency, and infrastructure standards.
 
+Inspect an existing project with the [offline environment doctor](packages/cli/doctor.md).
+
 ## Core Pillars
 
 - **Guardrailed Design System:** Accessible, robust UI primitives that reject arbitrary `className` and `style` overrides. Built with semantic variant props, structured layout blocks, and integrated Lottie animations.
