@@ -27,6 +27,12 @@ export async function main(argv, deps = {}) {
   const linkSecrets = deps.linkSecrets ?? linkInfisical;
 
   const args = parseCliArgs(argv);
+  if (args.command === 'doctor') {
+    const { doctor, describeReport } = await import('./doctor.mjs');
+    const report = doctor(path.resolve(args.directory));
+    log(args.json ? JSON.stringify(report) : describeReport(report));
+    return 0;
+  }
   if (args.command === 'help') {
     log(USAGE);
     return 0;

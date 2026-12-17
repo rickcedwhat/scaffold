@@ -4,6 +4,7 @@ import { RECIPES } from './recipes/index.mjs';
 import { ENVIRONMENTS, validateSecretPath } from './secrets.mjs';
 
 export const USAGE = `Usage:
+  scaffold env doctor [directory] [--json]
   scaffold new <name> [options]
   scaffold secrets add <recipe> --app <folder> [--env <env>]
 
@@ -66,7 +67,7 @@ export function titleFromName(name) {
  *   recipe: string;
  *   app: string;
  *   environment: string;
- * } | { command: 'help' }} ParsedArgs
+ * } | { command: 'doctor', directory: string, json: boolean } | { command: 'help' }} ParsedArgs
  */
 
 /**
@@ -74,6 +75,25 @@ export function titleFromName(name) {
  * @returns {ParsedArgs}
  */
 export function parseCliArgs(argv) {
+  if (argv[0] === 'env' && argv[1] === 'doctor') {
+    try {
+      const { values, positionals } = parseArgs({
+        args: argv.slice(2),
+        allowPositionals: true,
+        options: {
+          json: { type: 'boolean', default: false },
+          help: { type: 'boolean', short: 'h' },
+        },
+      });
+      if (values.help) return { command: 'help' };
+      if (positionals.length <= 1) {
+        return { command: 'doctor', directory: positionals[0] ?? '.', json: values.json };
+      }
+    } catch {
+      // Never echo arguments in diagnostics.
+    }
+    throw new Error('Usage: scaffold env doctor [directory] [--json]');
+  }
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
