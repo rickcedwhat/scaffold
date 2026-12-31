@@ -2,7 +2,7 @@ import { createRootRouteWithContext, Outlet, useLocation } from '@tanstack/react
 import type { QueryClient } from '@tanstack/react-query';
 import { FeedbackWidget, createNoopIssueAdapter } from '@scaffold/feedback';
 
-export interface RouterContext {
+interface RouterContext {
   queryClient: QueryClient;
 }
 

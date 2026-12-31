@@ -61,13 +61,14 @@ export async function main(argv, deps = {}) {
   const targetDir = path.join(repoRoot, 'examples', args.name);
   const port = args.port ?? await findFreePort(repoRoot);
 
-  generateApp({
+  const { manager } = generateApp({
     repoRoot,
     targetDir,
     name: args.name,
     title: args.title,
     port,
     features: args.features,
+    fallow: args.fallow,
   });
   const addedWorkspace = ensureExamplesWorkspace(repoRoot);
 
@@ -97,13 +98,16 @@ export async function main(argv, deps = {}) {
     );
   }
 
+  const run = manager.name === 'npm' ? `npm --workspace=${args.name} run` : `${manager.name} run`;
   log(
     [
       '',
       'Next steps:',
-      '  npm install',
-      `  npm --workspace=${args.name} run dev`,
-      `  npm --workspace=${args.name} run test`,
+      `  ${manager.name} install`,
+      ...(args.fallow ? ['  # Commit the updated workspace lockfile and generated workflow.'] : []),
+      ...(manager.name === 'npm' ? [] : [`  cd examples/${args.name}`]),
+      `  ${run} dev`,
+      `  ${run} test`,
     ].join('\n'),
   );
   return 0;

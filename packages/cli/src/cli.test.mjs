@@ -3,6 +3,7 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { parse } from 'yaml';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseCliArgs, titleFromName, validateName } from './args.mjs';
 import {
@@ -83,6 +84,7 @@ describe('args', () => {
       title: 'Recipes',
       port: 5800,
       features: ['forms', 'feedback'],
+      fallow: true,
       register: false,
       infisical: false,
     });
@@ -95,6 +97,85 @@ describe('args', () => {
     expect(() => parseCliArgs(['make', 'x'])).toThrow(/Unknown command/);
     expect(() => parseCliArgs(['new', 'app', '--with', 'auth'])).toThrow(/Unknown feature/);
     expect(() => parseCliArgs(['new', 'app', '--port', '80'])).toThrow(/--port/);
+  });
+});
+
+describe('generated Fallow integration', () => {
+  const generate = (...flags) =>
+    main(['new', 'sample', '--no-register', '--no-infisical', '--port', '5900', ...flags], {
+      repoRoot: tmpDir,
+      log: () => undefined,
+    });
+  const workflow = () => path.join(tmpDir, '.github/workflows/fallow-sample.yml');
+  const app = (file) => path.join(tmpDir, 'examples/sample', file);
+
+  it('pins the local CLI and audits the PR against its actual base', async () => {
+    createFixtureRepo(tmpDir);
+    await generate();
+    expect(JSON.parse(read(app('package.json')))).toMatchObject({
+      devDependencies: { fallow: '4.2.0' },
+      scripts: {
+        'fallow:audit': 'fallow audit',
+        'fallow:brief': 'fallow audit --brief',
+        'fallow:decisions': 'fallow audit --decisions',
+      },
+    });
+    expect(JSON.parse(read(app('.fallowrc.json')))).toMatchObject({
+      audit: { gate: 'new-only' },
+      ignorePatterns: ['src/routeTree.gen.ts', '.tanstack/**'],
+    });
+    expect(read(app('.gitignore'))).toContain('.fallow/');
+    const ci = parse(read(workflow()));
+    expect(ci.on.pull_request.paths).toContain('examples/sample/**');
+    expect(ci.jobs.audit.steps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ with: expect.objectContaining({ 'fetch-depth': 0 }) }),
+      { run: 'npm ci' },
+      expect.objectContaining({
+        'working-directory': 'examples/sample',
+        env: { FALLOW_AUDIT_BASE: '${{ github.event.pull_request.base.sha }}' },
+        run: 'npm run fallow:audit',
+      }),
+    ]));
+  });
+
+  it.each([
+    ['pnpm@10.1.0', 'pnpm install --frozen-lockfile'],
+    ['yarn@4.1.0', 'yarn install --immutable'],
+    ['yarn@1.22.22', 'yarn install --frozen-lockfile'],
+    ['bun@1.2.0', 'bun install --frozen-lockfile'],
+  ])('honors %s over a stale lockfile', async (packageManager, install) => {
+    createFixtureRepo(tmpDir);
+    const file = path.join(tmpDir, 'package.json');
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(read(file)), packageManager }));
+    fs.writeFileSync(path.join(tmpDir, 'package-lock.json'), '{}');
+    await generate();
+    const steps = parse(read(workflow())).jobs.audit.steps;
+    expect(steps.at(-2).run).toBe(install);
+    expect(steps.at(-1).run).toBe(packageManager.split('@')[0] + ' run fallow:audit');
+  });
+
+  it('detects a lockfile without a manager declaration', async () => {
+    createFixtureRepo(tmpDir);
+    fs.writeFileSync(path.join(tmpDir, 'pnpm-lock.yaml'), '');
+    await generate();
+    expect(read(workflow())).toContain('pnpm run fallow:audit');
+  });
+
+  it('omits all Fallow artifacts on opt-out', async () => {
+    createFixtureRepo(tmpDir);
+    await generate('--no-fallow');
+    expect(read(app('package.json'))).not.toContain('fallow');
+    expect(fs.existsSync(app('.fallowrc.json'))).toBe(false);
+    expect(fs.existsSync(workflow())).toBe(false);
+  });
+
+  it('preserves an existing workflow and removes the partial app', async () => {
+    createFixtureRepo(tmpDir);
+    fs.mkdirSync(path.dirname(workflow()), { recursive: true });
+    fs.writeFileSync(workflow(), 'original');
+    await expect(generate()).rejects.toThrow(/EEXIST/);
+    expect(read(workflow())).toBe('original');
+    expect(fs.existsSync(app('package.json'))).toBe(false);
   });
 });
 

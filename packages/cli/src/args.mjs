@@ -13,6 +13,7 @@ new: creates examples/<name> from apps/template inside this monorepo.
   --with <features>   Comma-separated opt-in features: ${Object.keys(FEATURES).join(', ')}
   --title <title>     Display title (default: derived from name)
   --port <port>       Dev server port (default: next free port from 5710)
+  --no-fallow         Skip Fallow config, scripts, dependency and PR audit
   --no-register       Skip registering with the local dev dashboard
   --no-infisical      Skip creating the app's Infisical folder (dev uses plain Vite)
 
@@ -61,6 +62,7 @@ export function titleFromName(name) {
  *   title: string;
  *   port?: number;
  *   features: string[];
+ *   fallow: boolean;
  *   register: boolean;
  *   infisical: boolean;
  * } | {
@@ -102,6 +104,7 @@ export function parseCliArgs(argv) {
       with: { type: 'string' },
       title: { type: 'string' },
       port: { type: 'string' },
+      'no-fallow': { type: 'boolean', default: false },
       'no-register': { type: 'boolean', default: false },
       'no-infisical': { type: 'boolean', default: false },
       app: { type: 'string' },
@@ -149,6 +152,7 @@ export function parseCliArgs(argv) {
     title: values.title?.trim() || titleFromName(name),
     port,
     features: [...new Set(features)],
+    fallow: !values['no-fallow'],
     register: !values['no-register'],
     infisical: !values['no-infisical'],
   };

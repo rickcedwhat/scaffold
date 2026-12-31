@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addFallow, workspaceManager, writeAuditWorkflow } from './fallow.mjs';
 import { FEATURES } from './features.mjs';
 
 const CLI_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -10,7 +11,7 @@ export const REPO_ROOT = path.resolve(CLI_ROOT, '../..');
 
 const TEMPLATE_PORT = 5700;
 const FIRST_EXAMPLE_PORT = 5710;
-const SKIPPED_ENTRIES = new Set(['node_modules', 'dist', '.turbo', 'coverage',
+const SKIPPED_ENTRIES = new Set(['node_modules', '.fallow', '.tanstack', 'dist', '.turbo', 'coverage',
   '.ced-secrets.json', '.infisical.json', '.infisical.yaml', '.infisical.yml',
 ]);
 
@@ -120,9 +121,10 @@ function replaceInFile(file, search, replacement) {
  *   title: string;
  *   port: number;
  *   features: string[];
+ *   fallow?: boolean;
  * }} options
  */
-export function generateApp({ repoRoot, targetDir, name, title, port, features }) {
+export function generateApp({ repoRoot, targetDir, name, title, port, features, fallow = true }) {
   const templateDir = path.join(repoRoot, 'apps', 'template');
   if (!fs.existsSync(templateDir)) {
     throw new Error(`Template not found at ${templateDir}.`);
@@ -159,7 +161,6 @@ export function generateApp({ repoRoot, targetDir, name, title, port, features }
     manifest.dependencies = Object.fromEntries(
       Object.entries(manifest.dependencies).sort(([a], [b]) => a.localeCompare(b)),
     );
-    writeJson(manifestPath, manifest);
 
     replaceInFile(path.join(targetDir, 'vite.config.ts'), `port: ${TEMPLATE_PORT}`, `port: ${port}`);
     replaceInFile(
@@ -175,7 +176,11 @@ export function generateApp({ repoRoot, targetDir, name, title, port, features }
       path.join(targetDir, 'src/app.test.tsx'),
     );
 
-    return { targetDir, port };
+    const manager = workspaceManager(repoRoot);
+    if (fallow) addFallow(targetDir, manifest);
+    writeJson(manifestPath, manifest);
+    if (fallow) writeAuditWorkflow({ repoRoot, targetDir, name, manager });
+    return { targetDir, port, manager };
   } catch (error) {
     try {
       fs.rmSync(targetDir, { recursive: true, force: true });
