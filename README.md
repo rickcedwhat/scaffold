@@ -6,6 +6,8 @@ The unified foundation and architecture kit for personal software projects.
 
 Inspect an existing project with the [offline environment doctor](packages/cli/doctor.md) or [preview adoption](packages/cli/adopt.md) without changing files.
 
+New apps include [Fallow changed-code audits and review scripts](packages/cli/fallow.md). Use `--no-fallow` to opt out or follow the manual migration guide for an existing app.
+
 ## Core Pillars
 
 - **Guardrailed Design System:** Accessible, robust UI primitives that reject arbitrary `className` and `style` overrides. Built with semantic variant props, structured layout blocks, and integrated Lottie animations.
