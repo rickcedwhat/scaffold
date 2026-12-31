@@ -5,6 +5,7 @@ import { ENVIRONMENTS, validateSecretPath } from './secrets.mjs';
 
 export const USAGE = `Usage:
   scaffold env doctor [directory] [--json]
+  scaffold env adopt [directory] [--json]  (offline preview only)
   scaffold new <name> [options]
   scaffold secrets add <recipe> --app <folder> [--env <env>]
 
@@ -67,7 +68,7 @@ export function titleFromName(name) {
  *   recipe: string;
  *   app: string;
  *   environment: string;
- * } | { command: 'doctor', directory: string, json: boolean } | { command: 'help' }} ParsedArgs
+ * } | { command: 'doctor' | 'adopt', directory: string, json: boolean } | { command: 'help' }} ParsedArgs
  */
 
 /**
@@ -75,7 +76,7 @@ export function titleFromName(name) {
  * @returns {ParsedArgs}
  */
 export function parseCliArgs(argv) {
-  if (argv[0] === 'env' && argv[1] === 'doctor') {
+  if (argv[0] === 'env' && (argv[1] === 'doctor' || argv[1] === 'adopt')) {
     try {
       const { values, positionals } = parseArgs({
         args: argv.slice(2),
@@ -87,12 +88,12 @@ export function parseCliArgs(argv) {
       });
       if (values.help) return { command: 'help' };
       if (positionals.length <= 1) {
-        return { command: 'doctor', directory: positionals[0] ?? '.', json: values.json };
+        return { command: argv[1], directory: positionals[0] ?? '.', json: values.json };
       }
     } catch {
       // Never echo arguments in diagnostics.
     }
-    throw new Error('Usage: scaffold env doctor [directory] [--json]');
+    throw new Error('Usage: scaffold env ' + argv[1] + ' [directory] [--json]');
   }
   const { values, positionals } = parseArgs({
     args: argv,
